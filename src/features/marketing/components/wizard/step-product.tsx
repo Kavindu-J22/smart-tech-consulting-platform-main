@@ -6,12 +6,12 @@ import { TextField } from "@/components/shared/text-field";
 import { TextareaField } from "@/components/shared/textarea-field";
 import { ChoiceField } from "@/components/shared/choice-field";
 import { MARKETING_INDUSTRIES, MARKETING_INDUSTRY_LABELS } from "@/features/marketing/options";
-import type { MarketingAnswers } from "@/features/marketing/schema";
+import type { MarketingV2Answers } from "@/features/marketing/schema";
 
 type Props = {
-  register: UseFormRegister<MarketingAnswers>;
-  control: Control<MarketingAnswers>;
-  errors: FieldErrors<MarketingAnswers>;
+  register: UseFormRegister<MarketingV2Answers>;
+  control: Control<MarketingV2Answers>;
+  errors: FieldErrors<MarketingV2Answers>;
 };
 
 export function StepProduct({ register, control, errors }: Props) {

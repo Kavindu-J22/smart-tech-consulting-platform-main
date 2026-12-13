@@ -20,8 +20,8 @@ export default async function MarketingAssessmentWizardPage({ params }: Props) {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8">
       <PageHeader
-        title="Marketing Strategy Assessment Questionnaire"
-        description={`${company.name} • 5-Step Evaluation (Questions Q1–Q21)`}
+        title="Marketing Strategy Assessment"
+        description={`${company.name} • 4-Step Assessment`}
       >
         <AppButton variant="secondary" asChild>
           <Link href={`/companies/${company.id}/marketing`}>Back to Assessments</Link>

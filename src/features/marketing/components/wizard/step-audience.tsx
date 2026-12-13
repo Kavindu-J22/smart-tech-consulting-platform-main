@@ -22,13 +22,13 @@ import {
   MARKET_TYPES,
   MARKET_TYPE_LABELS,
 } from "@/features/marketing/options";
-import type { MarketingAnswers } from "@/features/marketing/schema";
+import type { MarketingV2Answers } from "@/features/marketing/schema";
 
 type Props = {
-  register: UseFormRegister<MarketingAnswers>;
-  control: Control<MarketingAnswers>;
-  setValue: UseFormSetValue<MarketingAnswers>;
-  errors: FieldErrors<MarketingAnswers>;
+  register: UseFormRegister<MarketingV2Answers>;
+  control: Control<MarketingV2Answers>;
+  setValue: UseFormSetValue<MarketingV2Answers>;
+  errors: FieldErrors<MarketingV2Answers>;
 };
 
 export function StepAudience({ register, control, setValue, errors }: Props) {
@@ -49,17 +49,24 @@ export function StepAudience({ register, control, setValue, errors }: Props) {
           Section B: Target Customer Persona & Geography (Q5–Q9)
         </h3>
         <p className="mt-0.5 text-xs text-neutral-500">
-          Define your target market profile. The NLP classifier uses this persona description and
-          role context to determine technical literacy levels.
+          Describe the audience’s work, regular tasks and tools so we can suggest suitable wording.
         </p>
       </div>
 
       <TextareaField
         id="primaryTargetCustomer"
         label="Q5: Who is your primary target customer? Describe their background"
-        placeholder="Describe your ideal user (e.g. Small retail shop owners in Kandy who manage physical stock with paper ledgers, or Colombo IT project leads)..."
+        placeholder="For example, retail shop owners in Kandy who track stock in a spreadsheet and take WhatsApp orders."
         error={errors.primaryTargetCustomer}
         {...register("primaryTargetCustomer")}
+      />
+
+      <TextareaField
+        id="customAudienceNotes"
+        label="Audience notes (optional)"
+        placeholder="Add other tasks, tools or terms this audience actually uses."
+        error={errors.customAudienceNotes}
+        {...register("customAudienceNotes")}
       />
 
       <Controller
@@ -92,7 +99,8 @@ export function StepAudience({ register, control, setValue, errors }: Props) {
               </p>
               <p className="mt-1 text-xs text-neutral-500">
                 Age targeting not required for B2B or mixed B2B/B2C assessment. Target audience is
-                characterized by professional role (Q8) and industry rather than consumer age bracket.
+                characterized by professional role (Q8) and industry rather than consumer age
+                bracket.
               </p>
             </div>
             <span className="shrink-0 rounded bg-neutral-200 px-2.5 py-1 text-xs font-semibold text-neutral-600">

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { readSimpleStrategy } from "@/features/marketing/simple-report-schema";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -23,7 +24,8 @@ export function AssessmentList({ companyId, assessments }: Props) {
       <ul className="flex flex-col divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-card shadow-xs">
         {assessments.map((assessment) => {
           const isCompleted = assessment.status === "completed";
-          const href = `/companies/${companyId}/marketing/${assessment.id}${isCompleted ? "/report" : ""}`;
+          const hasSimple = isCompleted && !!readSimpleStrategy(assessment.report);
+          const href = `/companies/${companyId}/marketing/${assessment.id}${isCompleted ? (hasSimple ? "/summary" : "/report") : ""}`;
           const answers = (assessment.answers as Record<string, unknown>) || {};
           const productName = (answers.productName as string) || "Untitled Product Campaign";
 
@@ -50,7 +52,11 @@ export function AssessmentList({ companyId, assessments }: Props) {
                     isCompleted ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800",
                   )}
                 >
-                  {isCompleted ? "Completed Report" : "Draft (In Progress)"}
+                  {isCompleted
+                    ? hasSimple
+                      ? "Marketing Plan"
+                      : "Advanced Report"
+                    : "Draft (In Progress)"}
                 </span>
                 <ChevronRight aria-hidden="true" className="size-5 text-neutral-400" />
               </Link>

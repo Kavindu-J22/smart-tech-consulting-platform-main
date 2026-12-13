@@ -22,14 +22,16 @@ export default async function MarketingPage({ params }: Props) {
     <div className="mx-auto flex max-w-5xl flex-col gap-8">
       <PageHeader
         title="Marketing Strategy Assessment"
-        description={`${company.name} • Audience Intelligence, Feature-to-Value, AHP Channels & Budget`}
+        description={`${company.name} • Audience, marketing channels, campaign content and budget`}
       >
         <AppButton variant="secondary" asChild>
           <Link href={`/companies/${company.id}`}>Back to company</Link>
         </AppButton>
         {assessments.length > 0 && (
           <AppButton asChild>
-            <Link href={`/companies/${company.id}/marketing/new`}>New Assessment</Link>
+            <Link prefetch={false} href={`/companies/${company.id}/marketing/new`}>
+              New Assessment
+            </Link>
           </AppButton>
         )}
       </PageHeader>
