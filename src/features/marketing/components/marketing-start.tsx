@@ -12,14 +12,14 @@ export function MarketingStart({ companyId }: Props) {
       <div className="flex flex-1 flex-col gap-1.5">
         <h2 className="text-base font-bold text-neutral-900">Marketing Strategy Assessment</h2>
         <p className="text-sm text-neutral-600">
-          Complete a comprehensive 5-step questionnaire (Q1–Q21) to analyze your target
-          audience&apos;s technical literacy, translate technical features into customer-oriented
-          marketing messages, rank marketing channels with the Analytical Hierarchy Process (AHP),
-          and receive an exact-sum LKR budget allocation.
+          Answer four short sections to get suggested wording, recommended marketing channels, draft
+          content and an LKR boosting plan.
         </p>
       </div>
       <AppButton asChild className="shrink-0">
-        <Link href={`/companies/${companyId}/marketing/new`}>Start Assessment</Link>
+        <Link prefetch={false} href={`/companies/${companyId}/marketing/new`}>
+          Start Assessment
+        </Link>
       </AppButton>
     </section>
   );

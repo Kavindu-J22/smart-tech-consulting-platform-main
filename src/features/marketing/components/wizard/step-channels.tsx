@@ -12,12 +12,12 @@ import {
   MARKETING_CHANNELS,
   MARKETING_CHANNEL_LABELS,
 } from "@/features/marketing/options";
-import type { MarketingAnswers } from "@/features/marketing/schema";
+import type { MarketingV2Answers } from "@/features/marketing/schema";
 
 type Props = {
-  register: UseFormRegister<MarketingAnswers>;
-  control: Control<MarketingAnswers>;
-  errors: FieldErrors<MarketingAnswers>;
+  register: UseFormRegister<MarketingV2Answers>;
+  control: Control<MarketingV2Answers>;
+  errors: FieldErrors<MarketingV2Answers>;
 };
 
 export function StepChannels({ register, control, errors }: Props) {
@@ -25,7 +25,7 @@ export function StepChannels({ register, control, errors }: Props) {
     <FieldGroup>
       <div className="border-neutral-150 mb-2 rounded-lg border bg-neutral-50/50 p-4">
         <h3 className="text-sm font-semibold text-neutral-900">
-          Section D: Value Proposition & Channel Engagement (Q13–Q17)
+          Section C: Value Proposition & Channel Engagement (Q10–Q14)
         </h3>
         <p className="mt-0.5 text-xs text-neutral-500">
           Define customer value outcomes and current marketing channels. These inputs drive the AHP
@@ -35,7 +35,7 @@ export function StepChannels({ register, control, errors }: Props) {
 
       <TextareaField
         id="keyCustomerBenefit"
-        label="Q13: What is the main benefit you want customers to understand about your product?"
+        label="Q10: What is the main benefit you want customers to understand about your product?"
         placeholder="State the core transformation (e.g. Cuts month-end accounting reconciliation time from 3 days to 15 minutes)..."
         error={errors.keyCustomerBenefit}
         {...register("keyCustomerBenefit")}
@@ -47,7 +47,7 @@ export function StepChannels({ register, control, errors }: Props) {
         render={({ field }) => (
           <CheckboxField
             name="customerPainPoints"
-            label="Q14: What are the main customer pain points your product solves? (Select all that apply)"
+            label="Q11: What are the main customer pain points your product solves? (Select all that apply)"
             ids={CUSTOMER_PAIN_POINTS}
             labels={CUSTOMER_PAIN_POINT_LABELS}
             value={field.value}
@@ -63,7 +63,7 @@ export function StepChannels({ register, control, errors }: Props) {
         render={({ field }) => (
           <CheckboxField
             name="channelsCurrentlyUsed"
-            label="Q15: Which marketing channels are you currently using?"
+            label="Q12: Which marketing channels are you currently using?"
             ids={MARKETING_CHANNELS}
             labels={MARKETING_CHANNEL_LABELS}
             value={field.value}
@@ -79,7 +79,7 @@ export function StepChannels({ register, control, errors }: Props) {
         render={({ field }) => (
           <CheckboxField
             name="channelsWorkingBest"
-            label="Q16: Which marketing channels have worked best for you so far?"
+            label="Q13: Which marketing channels have worked best for you so far?"
             ids={MARKETING_CHANNELS}
             labels={MARKETING_CHANNEL_LABELS}
             value={field.value}
@@ -95,7 +95,7 @@ export function StepChannels({ register, control, errors }: Props) {
         render={({ field }) => (
           <CheckboxField
             name="preferredContent"
-            label="Q17: What type of content does your target audience engage with most?"
+            label="Q14: What type of content does your target audience engage with most?"
             ids={CONTENT_TYPES}
             labels={CONTENT_TYPE_LABELS}
             value={field.value}

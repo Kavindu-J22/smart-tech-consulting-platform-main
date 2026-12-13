@@ -1,0 +1,158 @@
+import "server-only";
+import { z } from "zod";
+import { providerJson } from "@/features/marketing/cost-estimation/providers/http";
+import type { CostProvider, CostRequest } from "@/features/marketing/cost-estimation/types";
+
+const accountId = z.string().regex(/^\d+$/);
+export const MetaConfig = z.object({
+  accountId,
+  accessToken: z.string().min(1),
+  version: z.string().regex(/^v\d+\.0$/),
+  adSetByPlacement: z.object({ facebook: accountId.optional(), instagram: accountId.optional() }),
+});
+
+const rowSchema = z.object({
+  adset_id: accountId.optional(),
+  country: z.string().optional(),
+  publisher_platform: z.string().optional(),
+  account_currency: z.string().regex(/^[A-Z]{3}$/),
+  date_start: z.iso.date(),
+  date_stop: z.iso.date(),
+  impressions: z.coerce.number().int().nonnegative(),
+  cpm: z.coerce.number().nonnegative().optional(),
+  cpc: z.coerce.number().nonnegative().optional(),
+});
+const rowsSchema = z.object({
+  data: z.array(rowSchema),
+  paging: z.object({ next: z.string().optional() }).optional(),
+});
+
+export function parseMetaHistorical(
+  payload: unknown,
+  request: CostRequest,
+  since: string,
+  until: string,
+) {
+  const parsed = rowsSchema.safeParse(payload);
+  if (!parsed.success || parsed.data.paging?.next) return;
+  const rows = parsed.data.data.filter(
+    (row) =>
+      row.country === request.country &&
+      row.publisher_platform === request.channelId &&
+      row.impressions >= 100 &&
+      row.date_start === row.date_stop &&
+      row.date_start >= since &&
+      row.date_stop <= until,
+  );
+  if (new Set(rows.map((row) => row.account_currency)).size !== 1) return;
+  const aimsForClicks = request.goals.some((goal) =>
+    ["website_visitors", "leads", "sales"].includes(goal),
+  );
+  const cpc = rows.flatMap((row) => (row.cpc ? [row.cpc] : []));
+  const useCpc = aimsForClicks && cpc.length >= 3 && Math.min(...cpc) < Math.max(...cpc);
+  const values = (useCpc ? cpc : rows.flatMap((row) => (row.cpm ? [row.cpm] : []))).sort(
+    (a, b) => a - b,
+  );
+  if (values.length < 3) return;
+  const low = values[Math.floor((values.length - 1) * 0.2)];
+  const high = values[Math.ceil((values.length - 1) * 0.8)];
+  if (low >= high) return;
+  const metric = useCpc ? ("CPC" as const) : ("CPM" as const);
+  return {
+    channelId: request.channelId,
+    kind: "official_historical" as const,
+    country: request.country,
+    sourceName: "Meta Ads Insights",
+    sourceUrl: "https://developers.facebook.com/documentation/ads-commerce/marketing-api/insights",
+    currency: rows[0].account_currency,
+    metric,
+    low,
+    high,
+    observedPeriod: `${since} to ${until} (account time zone)`,
+    asOfDate: until,
+    objective: "Historical ad-set objective",
+    placement: `${request.channelId} placements in Sri Lanka`,
+    caveat: `Historical ad-set benchmark from daily ${metric} percentiles. Days with fewer than 100 impressions are omitted. Your campaign may differ.`,
+    version: "meta-insights-adset-v2",
+  };
+}
+
+function matchPlacement(
+  countryPayload: unknown,
+  placementPayload: unknown,
+  adSetId: string,
+  channel: string,
+) {
+  const country = rowsSchema.safeParse(countryPayload);
+  const placement = rowsSchema.safeParse(placementPayload);
+  if (
+    !country.success ||
+    !placement.success ||
+    country.data.paging?.next ||
+    placement.data.paging?.next
+  )
+    return;
+  const countryRows = country.data.data;
+  const placementRows = placement.data.data.filter((row) => row.impressions > 0);
+  if (
+    !placementRows.length ||
+    placementRows.some((row) => row.publisher_platform !== channel || row.adset_id !== adSetId) ||
+    countryRows.some((row) => !row.country || row.adset_id !== adSetId)
+  )
+    return;
+  // The API supports each breakdown separately. Require matching impression coverage on every day
+  // before assigning country rows to a placement with an exclusive delivery history.
+  const impressions = (rows: z.infer<typeof rowSchema>[], day: string) =>
+    rows.filter((row) => row.date_start === day).reduce((total, row) => total + row.impressions, 0);
+  const days = new Set([...countryRows, ...placementRows].map((row) => row.date_start));
+  if ([...days].some((day) => impressions(countryRows, day) !== impressions(placementRows, day)))
+    return;
+  return { data: countryRows.map((row) => ({ ...row, publisher_platform: channel })) };
+}
+
+export function metaInsightsProvider(config: z.infer<typeof MetaConfig>): CostProvider {
+  const getAdSet = (channelId: CostRequest["channelId"]) =>
+    channelId === "facebook" || channelId === "instagram"
+      ? config.adSetByPlacement[channelId]
+      : undefined;
+  return {
+    id: `meta-${config.version}-adset-insights-v2`,
+    ttlMs: 3 * 86_400_000,
+    supports: ({ channelId }) => !!getAdSet(channelId),
+    async fetch(request) {
+      const adSetId = getAdSet(request.channelId);
+      if (!adSetId) return;
+      const until = new Date(request.now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
+      const since = new Date(request.now.getTime() - 31 * 86_400_000).toISOString().slice(0, 10);
+      const readBreakdown = (breakdowns: "country" | "publisher_platform") => {
+        const url = new URL(
+          `https://graph.facebook.com/${config.version}/act_${config.accountId}/insights`,
+        );
+        url.search = new URLSearchParams({
+          fields: "adset_id,account_currency,impressions,spend,cpc,cpm,date_start,date_stop",
+          level: "adset",
+          breakdowns,
+          time_increment: "1",
+          filtering: JSON.stringify([{ field: "adset.id", operator: "IN", value: [adSetId] }]),
+          time_range: JSON.stringify({ since, until }),
+          limit: "500",
+        }).toString();
+        return providerJson(
+          url,
+          { headers: { Authorization: `Bearer ${config.accessToken}` } },
+          true,
+        );
+      };
+      const [country, placement] = await Promise.all([
+        readBreakdown("country"),
+        readBreakdown("publisher_platform"),
+      ]);
+      return parseMetaHistorical(
+        matchPlacement(country, placement, adSetId, request.channelId),
+        request,
+        since,
+        until,
+      );
+    },
+  };
+}

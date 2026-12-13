@@ -4,12 +4,12 @@ import { Pinecone } from "@pinecone-database/pinecone";
 import {
   retrieveMarketingKnowledge,
   MARKETING_PINECONE_NAMESPACE,
-} from "../src/features/marketing/engine/retrieve-marketing-knowledge";
-import { classifyAudienceTechnicalLiteracy } from "../src/features/marketing/engine/classifier";
-import { generateFeatureToValueMessages } from "../src/features/marketing/engine/translator";
-import { evaluateAHPChannels } from "../src/features/marketing/engine/ahp";
-import { optimizeMarketingBudget } from "../src/features/marketing/engine/budget";
-import type { MarketingAnswers } from "../src/features/marketing/schema";
+} from "@/features/marketing/engine/retrieve-marketing-knowledge";
+import { classifyAudienceTechnicalLiteracy } from "@/features/marketing/engine/classifier";
+import { generateFeatureToValueMessages } from "@/features/marketing/engine/translator";
+import { evaluateAHPChannels } from "@/features/marketing/engine/ahp";
+import { optimizeMarketingBudget } from "@/features/marketing/engine/budget";
+import type { MarketingAnswers } from "@/features/marketing/schema";
 
 loadEnvConfig(process.cwd());
 

@@ -95,6 +95,41 @@ export const MarketingAnswersSchema = MarketingAnswersBaseSchema.superRefine((da
 
 export type MarketingAnswers = z.infer<typeof MarketingAnswersSchema>;
 
+const marketingV2Base = MarketingAnswersBaseSchema.omit({
+  techComfort: true,
+  techTermsFamiliarity: true,
+  messageDetailPreference: true,
+  targetAudienceLiteracyOverride: true,
+});
+
+export const MarketingV2AnswersSchema = marketingV2Base.superRefine((data, ctx) => {
+  if (data.marketType === "b2c" && !data.ageGroup) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Select an age group for B2C targeting",
+      path: ["ageGroup"],
+    });
+  }
+});
+export type MarketingV2Answers = z.infer<typeof MarketingV2AnswersSchema>;
+
+export const MarketingV2DraftSchema = marketingV2Base
+  .extend({
+    productName: z.string().trim().max(100),
+    productDescription: z.string().trim().max(3000),
+    mainFeatures: z.string().trim().max(2000),
+    primaryTargetCustomer: z.string().trim().max(1000),
+    keyCustomerBenefit: z.string().trim().max(1500),
+    customerPainPoints: z.array(z.enum(CUSTOMER_PAIN_POINTS)),
+    preferredContent: z.array(z.enum(CONTENT_TYPES)),
+    campaignGoals: z.array(z.enum(CAMPAIGN_GOALS)),
+    monthlyBudgetLkr: marketingV2Base.shape.monthlyBudgetLkr.nullable(),
+  })
+  .partial()
+  .transform((draft) =>
+    Object.fromEntries(Object.entries(draft).filter(([, value]) => value !== undefined)),
+  );
+
 // Report Schemas
 export const FeatureBenefitPairSchema = z.object({
   feature: z.string(),

@@ -1,4 +1,4 @@
-// 5-Step Questionnaire Configuration mapping Appendix 1 (Q1–Q21) from the Research Proposal
+// Four-step V2 assessment. The method amendment maps the original questionnaire numbering.
 export interface WizardStep {
   step: number;
   id: string;
@@ -26,20 +26,14 @@ export const WIZARD_STEPS: WizardStep[] = [
       "ageGroup",
       "customerRole",
       "audienceLocation",
+      "customAudienceNotes",
     ],
   },
   {
     step: 3,
-    id: "literacy",
-    title: "Technical Literacy",
-    description: "Assess customer comfort with technology and terminology (Q10–Q12)",
-    questionIds: ["techComfort", "techTermsFamiliarity", "messageDetailPreference"],
-  },
-  {
-    step: 4,
     id: "value_channels",
     title: "Value & Channels",
-    description: "Detail customer benefits, pain points, active channels, and content (Q13–Q17)",
+    description: "Detail customer benefits, pain points, active channels, and content (Q10–Q14)",
     questionIds: [
       "keyCustomerBenefit",
       "customerPainPoints",
@@ -49,11 +43,17 @@ export const WIZARD_STEPS: WizardStep[] = [
     ],
   },
   {
-    step: 5,
+    step: 4,
     id: "budget_goals",
     title: "Budget & Goals",
     description:
-      "Specify monthly budget in LKR, duration, flexibility, and campaign goals (Q18–Q21)",
-    questionIds: ["monthlyBudgetLkr", "budgetFlexibility", "campaignDuration", "campaignGoals"],
+      "Specify monthly budget in LKR, duration, flexibility, and campaign goals (Q15–Q18)",
+    questionIds: [
+      "monthlyBudgetLkr",
+      "budgetFlexibility",
+      "campaignDuration",
+      "campaignGoals",
+      "reservePercentage",
+    ],
   },
 ];

@@ -13,12 +13,12 @@ import {
   CAMPAIGN_GOALS,
   CAMPAIGN_GOAL_LABELS,
 } from "@/features/marketing/options";
-import type { MarketingAnswers } from "@/features/marketing/schema";
+import type { MarketingV2Answers } from "@/features/marketing/schema";
 
 type Props = {
-  register: UseFormRegister<MarketingAnswers>;
-  control: Control<MarketingAnswers>;
-  errors: FieldErrors<MarketingAnswers>;
+  register: UseFormRegister<MarketingV2Answers>;
+  control: Control<MarketingV2Answers>;
+  errors: FieldErrors<MarketingV2Answers>;
 };
 
 export function StepBudget({ register, control, errors }: Props) {
@@ -26,11 +26,11 @@ export function StepBudget({ register, control, errors }: Props) {
     <FieldGroup>
       <div className="border-neutral-150 mb-2 rounded-lg border bg-neutral-50/50 p-4">
         <h3 className="text-sm font-semibold text-neutral-900">
-          Section E: Campaign Budget & Strategic Goals (Q18–Q21)
+          Section D: Campaign Budget & Strategic Goals (Q15–Q18)
         </h3>
         <p className="mt-0.5 text-xs text-neutral-500">
-          Specify your campaign budget in Sri Lankan Rupees (LKR). The optimizer uses integer
-          arithmetic and largest-remainder rounding to guarantee an exact-sum allocation.
+          Specify your campaign budget in Sri Lankan Rupees (LKR). Enter your monthly limit in whole
+          rupees. A zero budget gives you an organic plan.
         </p>
       </div>
 
@@ -38,11 +38,14 @@ export function StepBudget({ register, control, errors }: Props) {
         id="monthlyBudgetLkr"
         type="number"
         min={0}
-        step={1000}
-        label="Q18: What is your monthly marketing budget? (in LKR)"
+        step={1}
+        label="Q15: What is your monthly marketing budget? (in LKR)"
         placeholder="e.g. 50000 (Enter 0 for organic/zero-budget plan)"
         error={errors.monthlyBudgetLkr}
-        {...register("monthlyBudgetLkr", { valueAsNumber: true })}
+        {...register("monthlyBudgetLkr", {
+          setValueAs: (value: unknown) =>
+            value === "" || value == null ? undefined : Number(value),
+        })}
       />
 
       <Controller
@@ -51,7 +54,7 @@ export function StepBudget({ register, control, errors }: Props) {
         render={({ field }) => (
           <ChoiceField
             name="budgetFlexibility"
-            label="Q19: How flexible is your marketing budget across channels?"
+            label="Q16: How flexible is your marketing budget across channels?"
             ids={BUDGET_FLEXIBILITIES}
             labels={BUDGET_FLEXIBILITY_LABELS}
             value={field.value}
@@ -67,7 +70,7 @@ export function StepBudget({ register, control, errors }: Props) {
         render={({ field }) => (
           <ChoiceField
             name="campaignDuration"
-            label="Q20: What is your expected campaign duration?"
+            label="Q17: What is your expected campaign duration?"
             ids={CAMPAIGN_DURATIONS}
             labels={CAMPAIGN_DURATION_LABELS}
             value={field.value}
@@ -83,7 +86,7 @@ export function StepBudget({ register, control, errors }: Props) {
         render={({ field }) => (
           <CheckboxField
             name="campaignGoals"
-            label="Q21: What would define a successful campaign for your business? (Select all that apply)"
+            label="Q18: What would define a successful campaign for your business? (Select all that apply)"
             ids={CAMPAIGN_GOALS}
             labels={CAMPAIGN_GOAL_LABELS}
             value={field.value}
@@ -102,7 +105,7 @@ export function StepBudget({ register, control, errors }: Props) {
         label="Optional: Strategic Unallocated Contingency Reserve (% of budget)"
         placeholder="0 (e.g. enter 10 to keep 10% in cash reserve for agile testing)"
         error={errors.reservePercentage}
-        {...register("reservePercentage", { valueAsNumber: true })}
+        {...register("reservePercentage", { setValueAs: (value: unknown) => Number(value ?? 0) })}
       />
     </FieldGroup>
   );
