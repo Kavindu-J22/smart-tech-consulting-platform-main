@@ -258,6 +258,13 @@ export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Pro
               </AppButton>
             </div>
 
+            {currentStep === WIZARD_STEPS.length && (
+              <p className="max-w-sm text-sm text-muted-foreground">
+                Running analysis can send your audience description and notes to OpenAI for a
+                wording estimate. Describe roles, tasks and tools without personal or confidential
+                details.
+              </p>
+            )}
             <div className="flex w-full justify-end sm:w-auto">
               {currentStep < WIZARD_STEPS.length ? (
                 <AppButton

@@ -38,6 +38,27 @@ export const CostSourceSchema = z
     placement: z.string().min(1),
     caveat: z.string().min(1),
     version: z.string().min(1),
+    measurement: z
+      .object({
+        fetchedAt: z.iso.datetime(),
+        method: z.string().min(1),
+        filters: z.array(z.string()).min(1),
+        sampleCount: z.number().int().positive(),
+        sampleUnit: z.enum([
+          "eligible ad-set days",
+          "matching keyword records",
+          "forecast scenarios",
+        ]),
+        impressions: z.number().int().positive().optional(),
+        observedFrom: z.iso.date().optional(),
+        observedTo: z.iso.date().optional(),
+        maskedAccount: z
+          .string()
+          .regex(/^••••[0-9]{2,4}$/)
+          .optional(),
+        keywords: z.array(z.string()).optional(),
+      })
+      .optional(),
     recordId: z.string().optional(),
     outcomesComparable: z.boolean().optional(),
     requestCostUsd: z.number().nonnegative().optional(),
@@ -65,6 +86,11 @@ export const FxSchema = z.object({
 export const CostSnapshotSchema = z.object({
   channelId: z.enum(MARKETING_CHANNELS),
   checkedAt: z.iso.datetime(),
+  schemaVersion: z.literal("marketing-cost-snapshot-v3").optional(),
+  allocationUse: z.literal("advisory_only").optional(),
+  metaStatus: z
+    .enum(["not_connected", "not_checked", "no_usable_data", "historical", "stale"])
+    .optional(),
   status: z.enum(["offline", "organic", "available", "cached", "stale", "unavailable"]),
   note: z.string(),
   source: CostSourceSchema.optional(),
@@ -95,6 +121,7 @@ export type CostRequest = {
   keywords: string[];
   monthlyLkr: number;
   durationDays: number;
+  metaConfigured?: boolean;
   now: Date;
 };
 export type CostProvider = {

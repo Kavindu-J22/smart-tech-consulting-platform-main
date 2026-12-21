@@ -1,5 +1,5 @@
 import "server-only";
-import { classifyAudienceFromText } from "@/features/marketing/engine/nlp-audience-classifier";
+import { classifyAudienceHybrid } from "@/features/marketing/engine/gpt-audience-classifier";
 import { rankMarketingChannels } from "@/features/marketing/engine/topsis";
 import {
   buildCreativePlans,
@@ -20,11 +20,12 @@ export async function buildSimpleMarketingReport(
   companyId: string,
   answers: MarketingV2Answers,
   now = new Date(),
+  companyName?: string,
 ) {
-  const estimate = classifyAudienceFromText(
-    answers.primaryTargetCustomer,
-    answers.customAudienceNotes,
-  );
+  const estimate = await classifyAudienceHybrid(answers, now, [
+    answers.productName,
+    companyName ?? "",
+  ]);
   const topsisRanking = rankMarketingChannels(answers, estimate.tier);
   const { topChannels, ranked } = topsisRanking;
   const topRows = ranked.slice(0, topChannels.length);
@@ -37,7 +38,7 @@ export async function buildSimpleMarketingReport(
     months,
     topRows,
   );
-  const { benchmark, rates } = localCostSources();
+  const { benchmark, rates, metaPlacements } = localCostSources(companyId);
   const [knowledge, costEstimateSnapshots] = await Promise.all([
     retrieveMarketingKnowledge(answers, { publicContextOnly: true }),
     Promise.all(
@@ -54,6 +55,10 @@ export async function buildSimpleMarketingReport(
             language: "en",
             keywords: [],
             durationDays: months * budgetSchedule.days,
+            metaConfigured:
+              channelId === "facebook" || channelId === "instagram"
+                ? !!metaPlacements?.[channelId]
+                : undefined,
           },
           [benchmark],
           rates,
@@ -100,7 +105,7 @@ export async function buildSimpleMarketingReport(
     channelStrategy,
     budgetPlan,
     generatedAt,
-    methodologyVersion: "Kalana Marketing V2",
+    methodologyVersion: "Kalana Marketing V3",
     actionPlan: roadmap.map((actionItem, index) => ({
       phase: `Step ${index + 1}`,
       timeframe: index < 2 ? "Before launch" : "During the pilot",
@@ -135,7 +140,7 @@ export async function buildSimpleMarketingReport(
       evidenceIds: knowledge.evidence.map(({ id }) => id),
       knowledgeVersion: knowledge.namespace,
       knowledgeStatus: knowledge.source,
-      generationSource: "Template fallback",
+      generationSource: "Assessment-based templates",
       disclaimers: [
         "These are planning estimates. Advertising prices and results vary.",
         "Creative suggestions are drafts for you to produce, review and publish.",

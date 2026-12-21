@@ -1,4 +1,11 @@
-import { canBoost, PILOT_MINIMUM_LKR, type ChannelId } from "@/features/marketing/engine/topsis";
+import {
+  canBoost,
+  CREATIVE_PERCENT,
+  PILOT_MINIMUM_LKR,
+  type ChannelId,
+} from "@/features/marketing/engine/topsis";
+
+const ALLOCATION_WEIGHT_FLOOR = 0.01;
 
 export function scheduleSpend(monthlyLkr: number, days: number, sessions: number, offset = 0) {
   if (
@@ -40,14 +47,14 @@ export function planBoosting(
   days = 30,
 ) {
   const initialReserve = Math.floor((monthly * reservePercent) / 100);
-  const creative = Math.floor(monthly * 0.15);
+  const creative = Math.floor((monthly * CREATIVE_PERCENT) / 100);
   const pool = monthly - initialReserve - creative;
   const active = ranked
     .filter((row) => canBoost(row.channelId))
     .slice(0, Math.floor(pool / PILOT_MINIMUM_LKR));
   const paid = active.length ? pool : 0;
   const remaining = paid - active.length * PILOT_MINIMUM_LKR;
-  const weights = active.map(({ score }) => Math.max(0.01, score));
+  const weights = active.map(({ score }) => Math.max(ALLOCATION_WEIGHT_FLOOR, score));
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
   const shares = weights.map((weight) => (remaining * weight) / weightSum);
   const leftovers = remaining - shares.reduce((sum, share) => sum + Math.floor(share), 0);
@@ -55,7 +62,7 @@ export function planBoosting(
     .map((share, index) => ({ index, fraction: share % 1 }))
     .sort((a, b) => b.fraction - a.fraction || a.index - b.index)
     .slice(0, leftovers);
-  const channels = ranked.map(({ channelId }) => {
+  const channels = ranked.map(({ channelId, score }, rank) => {
     const index = active.findIndex((row) => row.channelId === channelId);
     const monthlyLkr =
       index < 0
@@ -63,11 +70,10 @@ export function planBoosting(
         : PILOT_MINIMUM_LKR +
           Math.floor(shares[index]) +
           Number(remainderOrder.some((row) => row.index === index));
+    const sessionCap = channelId === "google_ads" ? days : Math.min(days, 12);
+    const sessionThreshold = channelId === "google_ads" ? 500 : 1000;
     const sessions = monthlyLkr
-      ? Math.min(
-          channelId === "google_ads" ? days : 12,
-          Math.max(1, Math.floor(monthlyLkr / (channelId === "google_ads" ? 500 : 1000))),
-        )
+      ? Math.min(sessionCap, Math.max(1, Math.floor(monthlyLkr / sessionThreshold)))
       : 0;
     return {
       channelId,
@@ -77,6 +83,24 @@ export function planBoosting(
           ? ("deferred" as const)
           : ("organic" as const),
       monthlyLkr,
+      allocation: {
+        rank: rank + 1,
+        score,
+        limit:
+          index >= 0
+            ? ("funded" as const)
+            : canBoost(channelId)
+              ? ("pilot_slots_exhausted" as const)
+              : ("organic_channel" as const),
+        pilotLkr: index >= 0 ? PILOT_MINIMUM_LKR : 0,
+        weight: index >= 0 ? weights[index] : 0,
+        proportionalLkr: index >= 0 ? Math.floor(shares[index]) : 0,
+        remainderLkr: Number(remainderOrder.some((row) => row.index === index)),
+        sessionCap,
+        sessionThreshold,
+        dayOffset: Math.max(0, index),
+        paidShare: paid ? (monthlyLkr / paid) * 100 : 0,
+      },
       percentage: monthly ? (monthlyLkr / monthly) * 100 : 0,
       sessions,
       averageDaily: sessions ? Math.round(monthlyLkr / sessions) : 0,
@@ -89,6 +113,17 @@ export function planBoosting(
     creative,
     reserve: initialReserve + pool - paid,
     initialReserve,
+    allocation: {
+      userReservePercent: reservePercent,
+      creativePercent: CREATIVE_PERCENT,
+      allocablePaidLkr: pool,
+      pilotMinimumLkr: PILOT_MINIMUM_LKR,
+      fundedChannels: active.length,
+      remainingAfterPilots: remaining,
+      weightFloor: ALLOCATION_WEIGHT_FLOOR,
+      fundedWeightSum: weightSum,
+      usedMarketPrices: false as const,
+    },
     uncommitted: pool - paid,
     months,
     total: monthly * months,

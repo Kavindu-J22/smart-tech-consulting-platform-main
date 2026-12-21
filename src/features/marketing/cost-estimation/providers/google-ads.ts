@@ -22,6 +22,7 @@ const metricsSchema = z.object({
   results: z
     .array(
       z.object({
+        text: z.string().optional(),
         keywordMetrics: z
           .object({
             lowTopOfPageBidMicros: z.coerce.number().nonnegative().optional(),
@@ -50,8 +51,8 @@ export function parseGoogleForecasts(responses: unknown[]) {
 export function parseGoogleHistorical(payload: unknown, request: CostRequest, currency: string) {
   const parsed = metricsSchema.safeParse(payload);
   const metrics = parsed.success
-    ? (parsed.data.results ?? []).flatMap(({ keywordMetrics }) =>
-        keywordMetrics ? [keywordMetrics] : [],
+    ? (parsed.data.results ?? []).flatMap(({ keywordMetrics, text }) =>
+        keywordMetrics ? [{ ...keywordMetrics, text }] : [],
       )
     : [];
   const bids = metrics.flatMap(({ lowTopOfPageBidMicros: low, highTopOfPageBidMicros: high }) =>
@@ -81,7 +82,17 @@ export function parseGoogleHistorical(payload: unknown, request: CostRequest, cu
     caveat: cpcRange
       ? "Range across historical average CPC values for the selected search keywords. Your campaign may differ."
       : "The outer historical bid percentiles across matched keywords describe top-of-page bids. CPC and billing can differ.",
-    version: "google-ads-v26/historical-v1",
+    version: "google-ads-v26/historical-v2",
+    measurement: {
+      fetchedAt: request.now.toISOString(),
+      method: cpcRange
+        ? "Minimum and maximum of returned keyword average CPCs"
+        : "Minimum 20th-percentile bid and maximum 80th-percentile bid across matching keyword records",
+      filters: ["Sri Lanka", "English", "Google Search"],
+      sampleCount: cpcRange ? averageCpcs.length : bids.length,
+      sampleUnit: "matching keyword records" as const,
+      keywords: request.keywords,
+    },
   };
 }
 
@@ -148,7 +159,15 @@ export function googleAdsProvider(config: z.infer<typeof GoogleConfig>): CostPro
             placement: "Google Search, Sri Lanka (country level)",
             caveat:
               "Range across two configured manual CPC bid scenarios. The forecast can differ from your actual campaign.",
-            version: "google-ads-v26/forecast-v1",
+            version: "google-ads-v26/forecast-v2",
+            measurement: {
+              fetchedAt: new Date().toISOString(),
+              method: "Minimum and maximum CPC across the two configured manual-bid scenarios",
+              filters: ["Sri Lanka", "English", "Phrase match"],
+              sampleCount: responses.length,
+              sampleUnit: "forecast scenarios",
+              keywords,
+            },
           };
       }
       const response = await post(
@@ -162,7 +181,12 @@ export function googleAdsProvider(config: z.infer<typeof GoogleConfig>): CostPro
         },
         true,
       );
-      return parseGoogleHistorical(response, request, config.currency);
+      const source = parseGoogleHistorical(response, { ...request, keywords }, config.currency);
+      if (!source) return;
+      return {
+        ...source,
+        measurement: { ...source.measurement, fetchedAt: new Date().toISOString() },
+      };
     },
   };
 }

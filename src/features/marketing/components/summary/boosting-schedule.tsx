@@ -13,6 +13,7 @@ export function BoostingSchedule({
   viewedAt: string;
 }) {
   const { budgetSchedule: budget, costEstimateSnapshots, topsisRanking } = strategy;
+  const allocation = budget.allocation;
   const totals = [
     { label: "Paid boosting", value: budget.paid, color: "bg-lilac-300" },
     { label: "Creative production", value: budget.creative, color: "bg-blue-200" },
@@ -69,10 +70,43 @@ export function BoostingSchedule({
             channels.
           </p>
         )}
-        <p className="text-sm">
-          <strong>Actual spend</strong> · Not connected. Actual billed amounts come from your ad
-          account.
-        </p>
+        <Disclosure label="Why this split?">
+          <p>
+            <strong>User supplied.</strong> {lkr(budget.monthly)} per month × {budget.months}{" "}
+            month(s) = {lkr(budget.total)}. Goals ·{" "}
+            {strategy.goals.map((goal) => CAMPAIGN_GOAL_LABELS[goal]).join(" · ")}.
+          </p>
+          <p>
+            <strong>Allocable paid pool.</strong> {lkr(budget.monthly)} −{" "}
+            {lkr(budget.initialReserve)} user reserve
+            {allocation && ` (floor of ${allocation.userReservePercent}%)`} − {lkr(budget.creative)}{" "}
+            creative allowance
+            {allocation && ` (floor of ${allocation.creativePercent}%, planning assumption)`} ={" "}
+            {lkr(budget.paid + budget.uncommitted)}.
+          </p>
+          {allocation && (
+            <p>
+              <strong>Allocation rule.</strong> Fund up to{" "}
+              {Math.floor(allocation.allocablePaidLkr / allocation.pilotMinimumLkr)} paid options
+              from the recommendations in TOPSIS order. {allocation.fundedChannels} qualified and
+              received a {lkr(allocation.pilotMinimumLkr)} planning minimum each. Split the
+              remaining {lkr(allocation.remainingAfterPilots)} in proportion to their TOPSIS scores
+              (weight floor {allocation.weightFloor}, total weight {allocation.fundedWeightSum}).
+              Round shares down and assign leftover rupees by largest fractional share, breaking
+              ties by rank.
+            </p>
+          )}
+          <p>
+            <strong>Sum check.</strong> {lkr(budget.paid)} paid + {lkr(budget.creative)} creative +{" "}
+            {lkr(budget.initialReserve)} user reserve + {lkr(budget.uncommitted)} uncommitted ={" "}
+            {lkr(budget.monthly)} per month.
+          </p>
+          <p>Spreading the same monthly budget over more active days lowers the daily average.</p>
+          <p>
+            TOPSIS weights and criterion mappings are planning assumptions pending expert
+            validation. Price evidence is advisory and does not change this allocation.
+          </p>
+        </Disclosure>
       </div>
 
       {budget.channels.map((row, index) => {
@@ -99,6 +133,31 @@ export function BoostingSchedule({
               · {lkr(row.monthlyLkr)} monthly · {row.percentage.toFixed(1)}% of full budget
             </p>
             <p className="text-sm">Main goal · {CAMPAIGN_GOAL_LABELS[strategy.goals[0]]}</p>
+            {row.allocation && (
+              <Disclosure label={`Why ${channel.channelName} received this amount`}>
+                <p>
+                  TOPSIS rank {row.allocation.rank} · Score {row.allocation.score} ·{" "}
+                  {row.allocation.paidShare.toFixed(1)}% of the allocated paid pool.
+                </p>
+                <p>
+                  {row.allocation.limit === "funded"
+                    ? `Pilot ${lkr(row.allocation.pilotLkr)} + proportional allocation ${lkr(row.allocation.proportionalLkr)} (weight ${row.allocation.weight}) + rounding remainder ${lkr(row.allocation.remainderLkr)} = ${lkr(row.monthlyLkr)}.`
+                    : row.allocation.limit === "organic_channel"
+                      ? "This channel uses an organic format in the plan."
+                      : "Higher-ranked paid options used the available pilot slots, or the pool was below the pilot minimum."}
+                </p>
+                {row.sessions > 0 && (
+                  <p>
+                    Active days = min({row.allocation.sessionCap}, max(1, floor({row.monthlyLkr} ÷{" "}
+                    {row.allocation.sessionThreshold}))) = {row.sessions}. Spread these evenly
+                    across {budget.days} planning days (offset {row.allocation.dayOffset}).{" "}
+                    {row.monthlyLkr % row.sessions} sessions receive one extra rupee. Daily and
+                    weekly amounts each sum to {lkr(row.monthlyLkr)} for the month.
+                  </p>
+                )}
+              </Disclosure>
+            )}
+            <p className="text-sm font-semibold">Suggested daily boosting budget</p>
             {row.sessions > 0 ? (
               <>
                 <p className="text-sm">

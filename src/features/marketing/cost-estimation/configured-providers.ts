@@ -58,8 +58,9 @@ function readCompany(companyId: string) {
   }
 }
 
-export function localCostSources() {
+export function localCostSources(companyId?: string) {
   return {
+    metaPlacements: companyId ? readCompany(companyId)?.meta?.adSetByPlacement : undefined,
     benchmark: benchmarkProvider(
       readRows(process.env.MARKETING_AD_COST_BENCHMARKS, ReviewedBenchmarkSchema),
     ),
@@ -92,6 +93,7 @@ export function configuredCostProviders(companyId: string) {
   return {
     providers,
     rates,
+    metaPlacements: config?.meta?.adSetByPlacement,
     keywords: [
       ...new Set([...(config?.google?.keywords ?? []), ...(config?.dataforseo?.keywords ?? [])]),
     ],

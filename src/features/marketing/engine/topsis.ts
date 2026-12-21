@@ -94,6 +94,7 @@ export const isPaidOnly = (id: ChannelId) => id === "google_ads";
 export const canBoost = (id: ChannelId) => id !== "website_seo" && id !== "email_marketing";
 
 export const PILOT_MINIMUM_LKR = 5000;
+export const CREATIVE_PERCENT = 15;
 
 export function rankMarketingChannels(
   answers: MarketingV2Answers,
@@ -103,7 +104,7 @@ export function rankMarketingChannels(
   const paidPool =
     answers.monthlyBudgetLkr -
     Math.floor((answers.monthlyBudgetLkr * answers.reservePercentage) / 100) -
-    Math.floor(answers.monthlyBudgetLkr * 0.15);
+    Math.floor((answers.monthlyBudgetLkr * CREATIVE_PERCENT) / 100);
   const rows = [...new Set(eligible)]
     .filter((id) => !isPaidOnly(id) || paidPool >= PILOT_MINIMUM_LKR)
     .map((channelId) => {
@@ -171,9 +172,10 @@ export function rankMarketingChannels(
     version: "topsis-assumptions-v2.0",
     assumptions: [
       "Each criterion is scored from 0 to 1. The weights and channel profiles are planning judgments, not expert-validated measurements.",
-      "Audience fit uses market and wording fit with a small readiness adjustment for reported channel use.",
-      "Goal fit averages all selected goals. Content fit is the share of selected formats supported.",
-      "Cost burden uses the paid pool and illustrative pilot threshold. Geographic fit reflects assumed local targeting options.",
+      "Audience fit combines market affinity (80%) and wording affinity (20%), then adds 0.08 for a best-performing channel or 0.04 for one already used, capped at 1. Unknown wording affinity uses 0.5.",
+      "Goal fit averages configured ratings for all selected goals. Content fit divides supported by selected formats after removing duplicates.",
+      "Location fit uses 0.75 for all-island, or 0.85 for Facebook, Google Search and SEO and 0.65 for others when locally targeted.",
+      "Cost burden is 0 for organic-only channels, min(1, twice the pilot minimum divided by the paid pool) for Search, and 0.15 + 0.35 × min(1, pilot minimum divided by the pool) for other paid channels. A zero pool uses 1 as the denominator.",
       "The relative suitability score compares the options in this assessment. It does not predict success.",
     ],
   };

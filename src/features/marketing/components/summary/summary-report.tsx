@@ -113,9 +113,24 @@ export function SummaryReport({
           >
             {audienceLabels[audience.tier]}
           </p>
-          <p className="text-sm">
-            {audience.explanation} {audience.evidence.map(({ phrase }) => `“${phrase}”`).join(", ")}
+          <p className="text-sm font-medium">
+            {audience.method === "openai_gpt"
+              ? "GPT-assisted NLP · Subjective estimate"
+              : audience.method === "lexicon_fallback"
+                ? audience.fallbackReason === "insufficient_input"
+                  ? "Rule-based fallback · Insufficient evidence"
+                  : "Rule-based fallback · AI classification unavailable"
+                : "Saved V2 · Rule-based audience estimate"}
           </p>
+          <p className="text-sm">
+            {audience.missingInformation && audience.method === "lexicon_fallback"
+              ? audience.missingInformation
+              : audience.explanation}{" "}
+            {audience.evidence.map(({ phrase }) => `“${phrase}”`).join(", ")}
+          </p>
+          {audience.missingInformation && audience.method === "openai_gpt" && (
+            <p className="text-sm">{audience.missingInformation}</p>
+          )}
           {audience.tier === "unknown" && (
             <Link
               href={base}
@@ -128,7 +143,24 @@ export function SummaryReport({
             <p>
               {audience.note} {audience.limitation}
             </p>
-            <p>Model {audience.modelId} · Audience description and optional notes</p>
+            <p>
+              Model {audience.modelId} ·{" "}
+              {audience.source ?? "Audience description and optional notes"}
+            </p>
+            {audience.generatedAt && <p>Estimated {date(audience.generatedAt)}</p>}
+            {audience.certainty && <p>Subjective certainty · {audience.certainty}</p>}
+            {!!audience.evidenceSpans?.length && (
+              <ul className="list-disc space-y-1 pl-5">
+                {audience.evidenceSpans.map(({ quote, interpretation }, index) => (
+                  <li key={index}>
+                    <q>{quote}</q> · {interpretation}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {audience.limitations?.slice(1).map((item, index) => (
+              <p key={index}>{item}</p>
+            ))}
           </Disclosure>
         </div>
       </section>
@@ -172,7 +204,7 @@ export function SummaryReport({
             ·{" "}
             {usablePrices
               ? `${usablePrices} dated LKR cost range${usablePrices === 1 ? "" : "s"} available`
-              : "Market rate unavailable · planned spend shown"}
+              : "No live market-price evidence · planned spend shown"}
           </span>
         </a>
       </section>
@@ -220,7 +252,7 @@ export function SummaryReport({
 
       <Disclosure label="How we calculated this">
         <p>
-          <strong>Relative suitability score</strong> ·{" "}
+          <strong>TOPSIS recommendation scoring assumptions</strong> ·{" "}
           {topRows
             .map(({ channelName, score }) => `${channelName} ${score.toFixed(2)}`)
             .join(" · ")}
@@ -234,6 +266,14 @@ export function SummaryReport({
             .map(({ id, weight }) => `${id} ${Math.round(weight * 100)}%`)
             .join(" · ")}
         </p>
+        {topRows.map((row) => (
+          <p key={row.channelId}>
+            {row.channelName} ·{" "}
+            {ranking.criteria
+              .map(({ id }, index) => `${id} ${row.values[index].toFixed(3)}`)
+              .join(" · ")}
+          </p>
+        ))}
         <ul className="list-disc space-y-1 pl-5">
           {ranking.assumptions.map((item) => (
             <li key={item}>{item}</li>

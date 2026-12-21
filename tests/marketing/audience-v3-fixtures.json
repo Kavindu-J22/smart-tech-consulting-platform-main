@@ -1,0 +1,88 @@
+[
+  {
+    "id": "shop-handwritten",
+    "text": "Local small-shop owners who use their phones for calls and paper notebooks for daily sales",
+    "tier": "low"
+  },
+  {
+    "id": "spreadsheet-reorders",
+    "text": "Retail managers who manage inventory in Excel and place orders via WhatsApp",
+    "tier": "medium"
+  },
+  {
+    "id": "devops",
+    "text": "DevOps engineers building Kubernetes services and APIs",
+    "tier": "high"
+  },
+  {
+    "id": "paraphrase-low",
+    "text": "Vendors tally purchases by hand and ring their suppliers each morning",
+    "tier": "low"
+  },
+  {
+    "id": "paraphrase-medium",
+    "text": "Counter staff reconcile receipts in a browser-based till and export the weekly totals",
+    "tier": "medium"
+  },
+  {
+    "id": "paraphrase-high",
+    "text": "Teams write deployment automation and diagnose service failures from traces",
+    "tier": "high"
+  },
+  { "id": "sinhala-low", "text": "වෙළඳුන් දිනපතා විකුණුම් පොතක අතින් ලියනවා", "tier": "low" },
+  {
+    "id": "sinhala-medium",
+    "text": "වෙළඳසැල් හිමියෝ එක්සෙල් වල තොග ගණන් යාවත්කාලීන කරනවා",
+    "tier": "medium"
+  },
+  { "id": "sinhala-high", "text": "ඉංජිනේරුවන් API සැලසුම් කර සේවා දෝෂ සොයති", "tier": "high" },
+  {
+    "id": "singlish-low",
+    "text": "Kade ayala sales pothaka liyala supplier ta call karanawa",
+    "tier": "low"
+  },
+  {
+    "id": "singlish-medium",
+    "text": "Kade managers la Excel eke stock update karala orders yawannawa",
+    "tier": "medium"
+  },
+  {
+    "id": "singlish-high",
+    "text": "Team eka CI pipeline hadala container deploy karanawa",
+    "tier": "high"
+  },
+  {
+    "id": "mixed",
+    "text": "Some buyers record sales by hand and others maintain API services; both groups are equally important",
+    "tier": "unknown"
+  },
+  {
+    "id": "dominant",
+    "text": "We mainly sell to retailers who tally receipts by hand; their software consultants are a small secondary group",
+    "tier": "low"
+  },
+  {
+    "id": "negated",
+    "text": "Not software engineers. They reconcile orders in a spreadsheet.",
+    "quote": "They reconcile orders in a spreadsheet.",
+    "tier": "medium"
+  },
+  { "id": "negated-only", "text": "They do not deploy Kubernetes services", "tier": "unknown" },
+  { "id": "role-only", "text": "Senior head of technology", "tier": "unknown" },
+  { "id": "vague", "text": "customers", "tier": "unknown", "skip": true },
+  { "id": "everyone", "text": "everyone", "tier": "unknown", "skip": true },
+  { "id": "rating-labels", "text": "Low Medium High", "tier": "unknown", "skip": true },
+  { "id": "empty", "text": "", "tier": "unknown", "skip": true },
+  {
+    "id": "product-vs-buyer",
+    "text": "First-time buyers write their purchases on a receipt pad",
+    "tier": "low"
+  },
+  {
+    "id": "private-details",
+    "text": "Example Company staff enter invoices in a cloud portal. Contact qa@example.test or +94 77 555 1234.",
+    "quote": "staff enter invoices in a cloud portal",
+    "tier": "medium"
+  },
+  { "id": "short", "text": "Writes deployment scripts", "tier": "high" }
+]

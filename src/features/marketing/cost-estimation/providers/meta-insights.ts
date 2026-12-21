@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { providerJson } from "@/features/marketing/cost-estimation/providers/http";
 import type { CostProvider, CostRequest } from "@/features/marketing/cost-estimation/types";
@@ -19,8 +20,12 @@ const rowSchema = z.object({
   date_start: z.iso.date(),
   date_stop: z.iso.date(),
   impressions: z.coerce.number().int().nonnegative(),
-  cpm: z.coerce.number().nonnegative().optional(),
-  cpc: z.coerce.number().nonnegative().optional(),
+  cpm: z.coerce.number().nonnegative().nullish(),
+  cpc: z.coerce.number().nonnegative().nullish(),
+  objective: z
+    .string()
+    .regex(/^[A-Z0-9_]+$/)
+    .nullish(),
 });
 const rowsSchema = z.object({
   data: z.array(rowSchema),
@@ -44,20 +49,25 @@ export function parseMetaHistorical(
       row.date_start >= since &&
       row.date_stop <= until,
   );
-  if (new Set(rows.map((row) => row.account_currency)).size !== 1) return;
+  if (
+    new Set(rows.map((row) => row.account_currency)).size !== 1 ||
+    new Set(rows.map((row) => row.date_start)).size !== rows.length
+  )
+    return;
   const aimsForClicks = request.goals.some((goal) =>
     ["website_visitors", "leads", "sales"].includes(goal),
   );
   const cpc = rows.flatMap((row) => (row.cpc ? [row.cpc] : []));
   const useCpc = aimsForClicks && cpc.length >= 3 && Math.min(...cpc) < Math.max(...cpc);
-  const values = (useCpc ? cpc : rows.flatMap((row) => (row.cpm ? [row.cpm] : []))).sort(
-    (a, b) => a - b,
-  );
+  const eligible = rows.filter((row) => (useCpc ? row.cpc : row.cpm));
+  const values = eligible.map((row) => (useCpc ? row.cpc! : row.cpm!)).sort((a, b) => a - b);
   if (values.length < 3) return;
   const low = values[Math.floor((values.length - 1) * 0.2)];
   const high = values[Math.ceil((values.length - 1) * 0.8)];
   if (low >= high) return;
   const metric = useCpc ? ("CPC" as const) : ("CPM" as const);
+  const observedDays = eligible.map((row) => row.date_start).sort();
+  const objectives = [...new Set(eligible.map((row) => row.objective ?? "Objective not returned"))];
   return {
     channelId: request.channelId,
     kind: "official_historical" as const,
@@ -70,10 +80,25 @@ export function parseMetaHistorical(
     high,
     observedPeriod: `${since} to ${until} (account time zone)`,
     asOfDate: until,
-    objective: "Historical ad-set objective",
+    objective: objectives.join(" · "),
     placement: `${request.channelId} placements in Sri Lanka`,
     caveat: `Historical ad-set benchmark from daily ${metric} percentiles. Days with fewer than 100 impressions are omitted. Your campaign may differ.`,
-    version: "meta-insights-adset-v2",
+    version: "meta-insights-adset-v3",
+    measurement: {
+      fetchedAt: request.now.toISOString(),
+      method: "Sorted daily rates. Low uses floor(0.20 × (n − 1)); high uses ceil(0.80 × (n − 1)).",
+      filters: [
+        "Sri Lanka (LK)",
+        `Publisher platform ${request.channelId}`,
+        "One ad set, one row per eligible day",
+        "At least 100 impressions per day and a positive rate",
+      ],
+      sampleCount: values.length,
+      sampleUnit: "eligible ad-set days" as const,
+      impressions: eligible.reduce((sum, row) => sum + row.impressions, 0),
+      observedFrom: observedDays[0],
+      observedTo: observedDays.at(-1),
+    },
   };
 }
 
@@ -97,7 +122,9 @@ function matchPlacement(
   if (
     !placementRows.length ||
     placementRows.some((row) => row.publisher_platform !== channel || row.adset_id !== adSetId) ||
-    countryRows.some((row) => !row.country || row.adset_id !== adSetId)
+    countryRows.some((row) => !row.country || row.adset_id !== adSetId) ||
+    [...countryRows, ...placementRows].some((row) => row.date_start !== row.date_stop) ||
+    new Set([...countryRows, ...placementRows].map((row) => row.account_currency)).size !== 1
   )
     return;
   // The API supports each breakdown separately. Require matching impression coverage on every day
@@ -116,7 +143,7 @@ export function metaInsightsProvider(config: z.infer<typeof MetaConfig>): CostPr
       ? config.adSetByPlacement[channelId]
       : undefined;
   return {
-    id: `meta-${config.version}-adset-insights-v2`,
+    id: `meta-${config.version}-adset-insights-v3-${createHash("sha256").update(JSON.stringify(config)).digest("hex")}`,
     ttlMs: 3 * 86_400_000,
     supports: ({ channelId }) => !!getAdSet(channelId),
     async fetch(request) {
@@ -129,7 +156,7 @@ export function metaInsightsProvider(config: z.infer<typeof MetaConfig>): CostPr
           `https://graph.facebook.com/${config.version}/act_${config.accountId}/insights`,
         );
         url.search = new URLSearchParams({
-          fields: "adset_id,account_currency,impressions,spend,cpc,cpm,date_start,date_stop",
+          fields: "adset_id,account_currency,impressions,objective,cpc,cpm,date_start,date_stop",
           level: "adset",
           breakdowns,
           time_increment: "1",
@@ -147,12 +174,25 @@ export function metaInsightsProvider(config: z.infer<typeof MetaConfig>): CostPr
         readBreakdown("country"),
         readBreakdown("publisher_platform"),
       ]);
-      return parseMetaHistorical(
+      const source = parseMetaHistorical(
         matchPlacement(country, placement, adSetId, request.channelId),
         request,
         since,
         until,
       );
+      if (!source) return;
+      return {
+        ...source,
+        measurement: {
+          ...source.measurement,
+          fetchedAt: new Date().toISOString(),
+          maskedAccount: `••••${config.accountId.slice(config.accountId.length > 6 ? -4 : -2).padStart(2, "•")}`,
+          filters: [
+            ...source.measurement.filters,
+            "Country and publisher-platform totals reconcile by day; delivery is exclusive to this platform",
+          ],
+        },
+      };
     },
   };
 }

@@ -19,6 +19,8 @@ const pending = new Map<string, Promise<CachedQuote | undefined>>();
 export function plannedSpendOnly(channelId: ChannelId, now: Date): CostSnapshot {
   return {
     channelId,
+    schemaVersion: "marketing-cost-snapshot-v3",
+    allocationUse: "advisory_only",
     checkedAt: now.toISOString(),
     isActualPlatformBilling: false,
     isCrossMarketExtrapolation: false,
@@ -139,6 +141,14 @@ export async function estimateChannelCost(
   if (empty.status === "organic") return empty;
   const applicable = providers.filter((provider) => provider.supports(request));
   const now = request.now.getTime();
+  const isMeta = request.channelId === "facebook" || request.channelId === "instagram";
+  const metaStatus = isMeta
+    ? applicable.some((provider) => provider.id.startsWith("meta-"))
+      ? "no_usable_data"
+      : request.metaConfigured
+        ? "not_checked"
+        : "not_connected"
+    : undefined;
   for (const provider of applicable) {
     const key = costCacheKey(request, provider.id);
     const cached = cache.get(key);
@@ -150,8 +160,15 @@ export async function estimateChannelCost(
       ...empty,
       ...converted,
       source: quote.source,
+      metaStatus:
+        provider.id.startsWith("meta-") && quote.source.measurement ? "historical" : metaStatus,
       status: isCached ? "cached" : "available",
-      expiresAt: new Date(quote.expiresAt).toISOString(),
+      expiresAt: new Date(
+        Math.min(
+          quote.expiresAt,
+          converted.fx ? Date.parse(converted.fx.asOfDate) + 7 * DAY : Infinity,
+        ),
+      ).toISOString(),
       note: converted.lkr
         ? "Dated estimate for planning. Platform fees vary."
         : "LKR estimate unavailable. No current dated FX rate is configured.",
@@ -168,6 +185,7 @@ export async function estimateChannelCost(
   }
   if (
     previous?.source &&
+    (previous.source.sourceName !== "Meta Ads Insights" || metaStatus === "no_usable_data") &&
     applicable.length &&
     previous.expiresAt &&
     Date.parse(previous.expiresAt) <= now
@@ -175,6 +193,7 @@ export async function estimateChannelCost(
     return {
       ...empty,
       source: previous.source,
+      metaStatus: previous.source.sourceName === "Meta Ads Insights" ? "stale" : metaStatus,
       expiresAt: previous.expiresAt,
       status: "stale",
       note: "The previous source has expired. We could not verify a replacement. Use planned spend only.",
@@ -182,6 +201,7 @@ export async function estimateChannelCost(
   }
   return {
     ...empty,
+    metaStatus,
     status: applicable.length ? "unavailable" : "offline",
     note: applicable.length
       ? "No compatible dated source returned a usable price range."

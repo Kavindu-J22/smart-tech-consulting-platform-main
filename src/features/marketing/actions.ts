@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireCompany } from "@/lib/dal";
 import {
   completeMarketingAssessment,
   createMarketingAssessment,
@@ -63,16 +64,17 @@ export async function runMarketingAnalysisAction(
   const parsed = MarketingV2AnswersSchema.safeParse(rawAnswers);
   if (!parsed.success)
     return { success: false, error: "Complete all required questions before running analysis." };
-  if (activeAnalyses.has(assessmentId))
-    return { success: false, error: "An analysis is already running for this assessment." };
+  if (activeAnalyses.has(companyId))
+    return { success: false, error: "An analysis is already running for this company." };
 
-  activeAnalyses.add(assessmentId);
+  activeAnalyses.add(companyId);
   try {
     const answers = {
       ...parsed.data,
       ageGroup: parsed.data.marketType === "b2c" ? parsed.data.ageGroup : null,
     };
-    const report = await buildSimpleMarketingReport(companyId, answers);
+    const company = await requireCompany(companyId);
+    const report = await buildSimpleMarketingReport(companyId, answers, new Date(), company.name);
     const saved = await completeMarketingAssessment(
       companyId,
       assessmentId,
@@ -88,7 +90,7 @@ export async function runMarketingAnalysisAction(
   } catch {
     return { success: false, error: "The analysis could not be saved. Try running it again." };
   } finally {
-    activeAnalyses.delete(assessmentId);
+    activeAnalyses.delete(companyId);
   }
 
   revalidatePath(`/companies/${companyId}/marketing`);
@@ -122,7 +124,7 @@ export async function refreshMarketingCostsAction(companyId: string, assessmentI
     ) {
       return { success: false, error: "Wait one minute before checking costs again." };
     }
-    const { providers, rates, keywords } = configuredCostProviders(companyId);
+    const { providers, rates, keywords, metaPlacements } = configuredCostProviders(companyId);
     const productTerms: string[] =
       `${answers.data.productName} ${answers.data.productDescription} ${answers.data.mainFeatures}`
         .toLowerCase()
@@ -147,6 +149,10 @@ export async function refreshMarketingCostsAction(companyId: string, assessmentI
             language: "en",
             keywords: relevantKeywords,
             durationDays: strategy.budgetSchedule.days * strategy.budgetSchedule.months,
+            metaConfigured:
+              channelId === "facebook" || channelId === "instagram"
+                ? !!metaPlacements?.[channelId]
+                : undefined,
           },
           providers,
           rates,
