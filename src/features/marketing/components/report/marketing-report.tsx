@@ -10,16 +10,23 @@ import { BudgetCard } from "./budget-card";
 import { ActionsCard } from "./actions-card";
 import { CitationsCard } from "./citations-card";
 import { ResearchEvalCard } from "./research-eval-card";
-import type { MarketingAnswers, MarketingReport as ReportType } from "@/features/marketing/schema";
+import type {
+  MarketingV2Answers,
+  MarketingReport as ReportType,
+} from "@/features/marketing/schema";
+
+import type { MarketingV2Report } from "@/features/marketing/simple-report-schema";
 
 type Props = {
   companyId: string;
   assessmentId: string;
-  report: ReportType;
-  answers: MarketingAnswers;
+  report: ReportType | MarketingV2Report;
+  answers: MarketingV2Answers;
 };
 
 export function MarketingReport({ companyId, assessmentId, report, answers }: Props) {
+  const simple = "simpleStrategy" in report ? report.simpleStrategy : undefined;
+  const base = `/companies/${companyId}/marketing/${assessmentId}`;
   const handlePrint = () => {
     window.print();
   };
@@ -59,7 +66,8 @@ export function MarketingReport({ companyId, assessmentId, report, answers }: Pr
             </span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
-            Marketing Strategy Assessment: {answers.productName || "Product Report"}
+            Marketing Strategy Assessment:{" "}
+            {simple?.productName || answers.productName || "Product Report"}
           </h1>
           <p className="text-xs text-neutral-500">
             Generated on{" "}
@@ -74,7 +82,12 @@ export function MarketingReport({ companyId, assessmentId, report, answers }: Pr
           </p>
         </div>
 
-        <div className="flex items-center gap-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          {simple && (
+            <AppButton variant="ghost" asChild className="text-xs">
+              <Link href={`${base}/summary`}>View Simple Results</Link>
+            </AppButton>
+          )}
           <AppButton variant="secondary" onClick={handleDownloadJSON} className="gap-1.5 text-xs">
             <Download className="size-3.5" />
             Export Data
@@ -92,11 +105,43 @@ export function MarketingReport({ companyId, assessmentId, report, answers }: Pr
         </div>
       </div>
 
-      {/* Main Sections */}
-      <AudienceCard data={report.audienceIntelligence} />
+      {!simple && (
+        <p className="text-sm text-muted-foreground print:hidden">
+          To create a Simple Results plan for this assessment, edit the answers and explicitly rerun
+          it.
+        </p>
+      )}
+      {simple && (
+        <section className="space-y-2 rounded-xl border bg-card p-4">
+          <h2 className="font-bold">Advanced AHP comparison</h2>
+          <p>
+            The Simple Results page uses the separate TOPSIS ranking and budget. This comparison
+            uses the first campaign goal and the AHP model.
+          </p>
+          <p>
+            Audience text estimate ·{" "}
+            <strong>
+              {simple.nlpAudienceEstimate.tier === "unknown"
+                ? "Not enough audience information"
+                : simple.nlpAudienceEstimate.tier.toUpperCase()}
+            </strong>
+          </p>
+          <p>
+            {simple.nlpAudienceEstimate.explanation}{" "}
+            {simple.nlpAudienceEstimate.evidence.map(({ phrase }) => phrase).join(", ")}
+          </p>
+          {(!report.channelStrategy || !report.budgetPlan) && (
+            <p>
+              AHP comparison and its budget are unavailable until the audience description supports
+              a literacy tier.
+            </p>
+          )}
+        </section>
+      )}
+      {"audienceIntelligence" in report && <AudienceCard data={report.audienceIntelligence} />}
       <MessagesCard data={report.featureToValue} />
-      <AHPCard data={report.channelStrategy} />
-      <BudgetCard data={report.budgetPlan} />
+      {report.channelStrategy && <AHPCard data={report.channelStrategy} />}
+      {report.budgetPlan && <BudgetCard data={report.budgetPlan} />}
       <ActionsCard actions={report.actionPlan} />
       <CitationsCard
         citations={report.citations}
@@ -104,7 +149,14 @@ export function MarketingReport({ companyId, assessmentId, report, answers }: Pr
         evidenceSource={report.evidenceSource}
         evidenceNamespace={report.evidenceNamespace}
       />
-      <ResearchEvalCard />
+      {simple ? (
+        <p className="text-sm">
+          The research method amendment documents the NLP-only estimate, TOPSIS and pending
+          empirical validation.
+        </p>
+      ) : (
+        <ResearchEvalCard />
+      )}
     </div>
   );
 }

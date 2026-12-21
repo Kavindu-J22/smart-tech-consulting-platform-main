@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -9,11 +9,10 @@ import { AppButton } from "@/components/shared/app-button";
 import { FormPanel } from "@/components/shared/form-panel";
 import { StepProduct } from "./step-product";
 import { StepAudience } from "./step-audience";
-import { StepLiteracy } from "./step-literacy";
 import { StepChannels } from "./step-channels";
 import { StepBudget } from "./step-budget";
 import { WIZARD_STEPS } from "@/features/marketing/config/questions";
-import { MarketingAnswersSchema, type MarketingAnswers } from "@/features/marketing/schema";
+import { MarketingV2AnswersSchema, type MarketingV2Answers } from "@/features/marketing/schema";
 import { runMarketingAnalysisAction, saveMarketingDraftAction } from "@/features/marketing/actions";
 import { cn } from "@/lib/utils";
 
@@ -24,48 +23,42 @@ type Props = {
 };
 
 export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Props) {
+  const runLock = useRef(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isAnalyzing, startTransition] = useTransition();
 
-  const form = useForm<MarketingAnswers>({
-    resolver: zodResolver(MarketingAnswersSchema),
+  const form = useForm<MarketingV2Answers>({
+    resolver: zodResolver(MarketingV2AnswersSchema),
     defaultValues: {
       productName: (initialAnswers?.productName as string) ?? "",
       productDescription: (initialAnswers?.productDescription as string) ?? "",
       mainFeatures: (initialAnswers?.mainFeatures as string) ?? "",
-      industry: (initialAnswers?.industry as MarketingAnswers["industry"]) ?? undefined,
+      industry: (initialAnswers?.industry as MarketingV2Answers["industry"]) ?? undefined,
       primaryTargetCustomer: (initialAnswers?.primaryTargetCustomer as string) ?? "",
-      marketType: (initialAnswers?.marketType as MarketingAnswers["marketType"]) ?? undefined,
-      ageGroup: (initialAnswers?.ageGroup as MarketingAnswers["ageGroup"]) ?? undefined,
-      customerRole: (initialAnswers?.customerRole as MarketingAnswers["customerRole"]) ?? undefined,
+      marketType: (initialAnswers?.marketType as MarketingV2Answers["marketType"]) ?? undefined,
+      ageGroup: (initialAnswers?.ageGroup as MarketingV2Answers["ageGroup"]) ?? undefined,
+      customerRole:
+        (initialAnswers?.customerRole as MarketingV2Answers["customerRole"]) ?? undefined,
       audienceLocation:
-        (initialAnswers?.audienceLocation as MarketingAnswers["audienceLocation"]) ?? undefined,
-      techComfort: (initialAnswers?.techComfort as MarketingAnswers["techComfort"]) ?? undefined,
-      techTermsFamiliarity:
-        (initialAnswers?.techTermsFamiliarity as MarketingAnswers["techTermsFamiliarity"]) ??
-        undefined,
-      messageDetailPreference:
-        (initialAnswers?.messageDetailPreference as MarketingAnswers["messageDetailPreference"]) ??
-        undefined,
-      targetAudienceLiteracyOverride:
-        (initialAnswers?.targetAudienceLiteracyOverride as MarketingAnswers["targetAudienceLiteracyOverride"]) ??
-        undefined,
+        (initialAnswers?.audienceLocation as MarketingV2Answers["audienceLocation"]) ?? undefined,
       keyCustomerBenefit: (initialAnswers?.keyCustomerBenefit as string) ?? "",
       customerPainPoints:
-        (initialAnswers?.customerPainPoints as MarketingAnswers["customerPainPoints"]) ?? [],
+        (initialAnswers?.customerPainPoints as MarketingV2Answers["customerPainPoints"]) ?? [],
       channelsCurrentlyUsed:
-        (initialAnswers?.channelsCurrentlyUsed as MarketingAnswers["channelsCurrentlyUsed"]) ?? [],
+        (initialAnswers?.channelsCurrentlyUsed as MarketingV2Answers["channelsCurrentlyUsed"]) ??
+        [],
       channelsWorkingBest:
-        (initialAnswers?.channelsWorkingBest as MarketingAnswers["channelsWorkingBest"]) ?? [],
+        (initialAnswers?.channelsWorkingBest as MarketingV2Answers["channelsWorkingBest"]) ?? [],
       preferredContent:
-        (initialAnswers?.preferredContent as MarketingAnswers["preferredContent"]) ?? [],
-      monthlyBudgetLkr: (initialAnswers?.monthlyBudgetLkr as number) ?? (undefined as unknown as number),
+        (initialAnswers?.preferredContent as MarketingV2Answers["preferredContent"]) ?? [],
+      monthlyBudgetLkr:
+        (initialAnswers?.monthlyBudgetLkr as number) ?? (undefined as unknown as number),
       budgetFlexibility:
-        (initialAnswers?.budgetFlexibility as MarketingAnswers["budgetFlexibility"]) ?? undefined,
+        (initialAnswers?.budgetFlexibility as MarketingV2Answers["budgetFlexibility"]) ?? undefined,
       campaignDuration:
-        (initialAnswers?.campaignDuration as MarketingAnswers["campaignDuration"]) ?? undefined,
-      campaignGoals: (initialAnswers?.campaignGoals as MarketingAnswers["campaignGoals"]) ?? [],
+        (initialAnswers?.campaignDuration as MarketingV2Answers["campaignDuration"]) ?? undefined,
+      campaignGoals: (initialAnswers?.campaignGoals as MarketingV2Answers["campaignGoals"]) ?? [],
       reservePercentage: (initialAnswers?.reservePercentage as number) ?? 0,
       customAudienceNotes: (initialAnswers?.customAudienceNotes as string) ?? "",
     },
@@ -86,14 +79,14 @@ export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Pro
 
   const handleNext = async () => {
     // Validate only fields in the current step before advancing
-    const stepFields = currentStepConfig.questionIds as (keyof MarketingAnswers)[];
+    const stepFields = currentStepConfig.questionIds as (keyof MarketingV2Answers)[];
     const isValid = await trigger(stepFields);
     if (!isValid) {
       toast.error("Please answer the required questions in this section before continuing.");
       return;
     }
 
-    if (currentStep < 5) {
+    if (currentStep < WIZARD_STEPS.length) {
       setCurrentStep((prev) => prev + 1);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -110,11 +103,12 @@ export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Pro
     setIsSavingDraft(true);
     try {
       const currentValues = getValues();
-      const res = await saveMarketingDraftAction(companyId, assessmentId, currentValues);
+      const draft = { ...currentValues, monthlyBudgetLkr: currentValues.monthlyBudgetLkr ?? null };
+      const res = await saveMarketingDraftAction(companyId, assessmentId, draft);
       if (res?.success) {
         toast.success("Draft saved successfully.");
       } else {
-        toast.error("Failed to save draft.");
+        toast.error(res.error ?? "Failed to save draft.");
       }
     } catch {
       toast.error("An error occurred while saving the draft.");
@@ -123,28 +117,32 @@ export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Pro
     }
   };
 
-  // Explicit user-intent submission gate: only triggered by user explicitly clicking the Run button on Step 5
+  // Explicit user-intent submission gate: only triggered by user explicitly clicking the Run button on the final step
   const handleExplicitRun = async () => {
-    if (isAnalyzing) return;
-    if (currentStep !== 5) {
+    if (isAnalyzing || isSavingDraft || runLock.current) return;
+    if (currentStep !== WIZARD_STEPS.length) {
       toast.error("Please complete and navigate to the final step before running analysis.");
       return;
     }
 
-    const isValid = await trigger();
-    if (!isValid) {
-      toast.error("Please complete all required questions across all sections before running analysis.");
-      return;
-    }
-
-    handleSubmit((values) => {
-      startTransition(async () => {
-        const res = await runMarketingAnalysisAction(companyId, assessmentId, values);
-        if (res && !res.success) {
-          toast.error(res.error || "Analysis failed. Please check inputs.");
-        }
-      });
-    })();
+    runLock.current = true;
+    startTransition(async () => {
+      try {
+        await handleSubmit(
+          async (values) => {
+            const res = await runMarketingAnalysisAction(companyId, assessmentId, values);
+            if (res && !res.success) toast.error(res.error);
+          },
+          () => {
+            toast.error(
+              "Please complete all required questions across all sections before running analysis.",
+            );
+          },
+        )();
+      } finally {
+        runLock.current = false;
+      }
+    });
   };
 
   return (
@@ -154,7 +152,7 @@ export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Pro
         aria-label="Assessment questionnaire progress"
         className="rounded-xl border border-neutral-200 bg-card p-4 shadow-xs"
       >
-        <ol className="grid grid-cols-5 gap-2 sm:gap-4">
+        <ol className="grid grid-cols-4 gap-2 sm:gap-4">
           {WIZARD_STEPS.map((s) => {
             const isPassed = currentStep > s.step;
             const isCurrent = currentStep === s.step;
@@ -162,6 +160,8 @@ export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Pro
               <li key={s.step} className="flex flex-col gap-1.5">
                 <button
                   type="button"
+                  aria-current={isCurrent ? "step" : undefined}
+                  aria-label={s.title}
                   onClick={() => s.step < currentStep && setCurrentStep(s.step)}
                   disabled={s.step > currentStep || isAnalyzing}
                   className={cn(
@@ -200,6 +200,7 @@ export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Pro
       <FormPanel title={currentStepConfig.title} description={currentStepConfig.description}>
         {/* Form intercepts implicit submit and Enter key on inputs to prevent premature submission */}
         <form
+          aria-busy={isAnalyzing || isSavingDraft}
           onSubmit={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.target as HTMLElement)?.tagName === "INPUT") {
@@ -209,25 +210,25 @@ export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Pro
           noValidate
           className="flex flex-col gap-6"
         >
-          {currentStep === 1 && (
-            <StepProduct register={register} control={control} errors={errors} />
-          )}
-          {currentStep === 2 && (
-            <StepAudience
-              register={register}
-              control={control}
-              setValue={setValue}
-              errors={errors}
-            />
-          )}
-          {currentStep === 3 && <StepLiteracy control={control} errors={errors} />}
-          {currentStep === 4 && (
-            <StepChannels register={register} control={control} errors={errors} />
-          )}
-          {currentStep === 5 && (
-            <StepBudget register={register} control={control} errors={errors} />
-          )}
-
+          <fieldset disabled={isAnalyzing || isSavingDraft} className="min-w-0">
+            {currentStep === 1 && (
+              <StepProduct register={register} control={control} errors={errors} />
+            )}
+            {currentStep === 2 && (
+              <StepAudience
+                register={register}
+                control={control}
+                setValue={setValue}
+                errors={errors}
+              />
+            )}
+            {currentStep === 3 && (
+              <StepChannels register={register} control={control} errors={errors} />
+            )}
+            {currentStep === WIZARD_STEPS.length && (
+              <StepBudget register={register} control={control} errors={errors} />
+            )}
+          </fieldset>
           {/* Action Navigation Buttons */}
           <div className="flex flex-col-reverse items-center justify-between gap-3 border-t border-neutral-200 pt-6 sm:flex-row">
             <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
@@ -258,11 +259,11 @@ export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Pro
             </div>
 
             <div className="flex w-full justify-end sm:w-auto">
-              {currentStep < 5 ? (
+              {currentStep < WIZARD_STEPS.length ? (
                 <AppButton
                   type="button"
                   onClick={handleNext}
-                  disabled={isAnalyzing}
+                  disabled={isAnalyzing || isSavingDraft}
                   className="w-full gap-2 sm:w-auto"
                 >
                   Continue to Next Step
@@ -278,11 +279,11 @@ export function MarketingWizard({ companyId, assessmentId, initialAnswers }: Pro
                   {isAnalyzing ? (
                     <>
                       <Loader2 className="size-4 animate-spin" />
-                      Computing AHP & Strategy...
+                      Building your marketing plan…
                     </>
                   ) : (
                     <>
-                      Run Marketing Strategy Analysis
+                      Run Marketing Analysis
                       <ArrowRight className="size-4" />
                     </>
                   )}

@@ -39,41 +39,44 @@ export async function createMarketingAssessment(
 export async function updateMarketingAssessmentAnswers(
   companyId: string,
   assessmentId: string,
-  answers: Prisma.InputJsonValue | Record<string, unknown>,
+  answers: Prisma.InputJsonValue,
+  expectedUpdatedAt: Date,
 ) {
   await requireCompany(companyId);
-  // Verify ownership before update
-  const existing = await db.marketingAssessment.findFirst({
-    where: { id: assessmentId, companyId },
+  const result = await db.marketingAssessment.updateMany({
+    where: { id: assessmentId, companyId, updatedAt: expectedUpdatedAt },
+    data: { answers },
   });
-  if (!existing) notFound();
-
-  return db.marketingAssessment.update({
-    where: { id: assessmentId },
-    data: { answers: answers as Prisma.InputJsonValue },
-  });
+  return result.count === 1;
 }
 
 export async function completeMarketingAssessment(
   companyId: string,
   assessmentId: string,
   answers: Prisma.InputJsonValue | Record<string, unknown>,
-  report: Prisma.InputJsonValue | Record<string, unknown>,
+  report: Prisma.InputJsonValue,
+  expectedUpdatedAt: Date,
 ) {
   await requireCompany(companyId);
-  const existing = await db.marketingAssessment.findFirst({
-    where: { id: assessmentId, companyId },
+  const result = await db.marketingAssessment.updateMany({
+    where: { id: assessmentId, companyId, updatedAt: expectedUpdatedAt },
+    data: { status: "completed", answers: answers as Prisma.InputJsonValue, report },
   });
-  if (!existing) notFound();
+  return result.count === 1;
+}
 
-  return db.marketingAssessment.update({
-    where: { id: assessmentId },
-    data: {
-      status: "completed",
-      answers: answers as Prisma.InputJsonValue,
-      report: report as Prisma.InputJsonValue,
-    },
+export async function updateMarketingAssessmentReport(
+  companyId: string,
+  assessmentId: string,
+  report: Prisma.InputJsonValue,
+  expectedUpdatedAt: Date,
+) {
+  await requireCompany(companyId);
+  const result = await db.marketingAssessment.updateMany({
+    where: { id: assessmentId, companyId, updatedAt: expectedUpdatedAt, status: "completed" },
+    data: { report },
   });
+  return result.count === 1;
 }
 
 export async function deleteMarketingAssessment(companyId: string, assessmentId: string) {
